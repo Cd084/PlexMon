@@ -1,0 +1,26 @@
+{
+  "bind": "0.0.0.0",
+  "port": 8787,
+
+  "username": "",
+  "password": "",
+
+  "system_interval": 2,
+  "drive_interval": 10,
+  "smart_interval": 300,
+  "smart_wake_standby": false,
+
+  "new_drive_hours": 24,
+  "usage_warn_pct": 85,
+  "usage_crit_pct": 95,
+  "hdd_temp_warn": 45,
+  "hdd_temp_crit": 55,
+  "ssd_temp_warn": 60,
+  "ssd_temp_crit": 70,
+
+  "exclude_devices": ["loop*", "ram*", "zram*", "nbd*", "sr*", "fd*"],
+  "plex_service": "plexmediaserver",
+
+  "ram_drives": true,
+  "ram_exclude_mounts": ["/dev", "/dev/*", "/run", "/run/*", "/sys", "/sys/*", "/proc", "/proc/*"]
+}

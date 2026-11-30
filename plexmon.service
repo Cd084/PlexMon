@@ -1,0 +1,17 @@
+[Unit]
+Description=PlexMon - Plex server drive & system monitor
+After=network-online.target local-fs.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# Root is required to read SMART data from the drives.
+User=root
+ExecStart=/usr/bin/python3 /opt/plexmon/plexmon.py --config /etc/plexmon/config.json
+Restart=on-failure
+RestartSec=5
+Nice=10
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=multi-user.target

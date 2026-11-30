@@ -1,0 +1,588 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PlexMon</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect x='1' y='2' width='14' height='4' rx='1' fill='%233987e5'/><rect x='1' y='10' width='14' height='4' rx='1' fill='%233987e5'/></svg>">
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #111110; --surface: #1a1a19; --surface-2: #232321; --border: #33332f;
+  --text: #ffffff; --text-2: #c3c2b7; --muted: #8b8a82;
+  --accent: #3987e5; --accent-2: #86b6ef; --track: #2c2c29;
+  --good: #0ca30c; --warning: #fab219; --serious: #ec835a; --critical: #d03b3b;
+  --crit-bg: rgba(208, 59, 59, .14); --warn-bg: rgba(250, 178, 25, .12);
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f4f4f2; --surface: #fcfcfb; --surface-2: #f0efec; --border: #e0dfda;
+  --text: #0b0b0b; --text-2: #52514e; --muted: #75746f;
+  --accent: #2a78d6; --accent-2: #86b6ef; --track: #e7e6e2;
+  --crit-bg: rgba(208, 59, 59, .09); --warn-bg: rgba(250, 178, 25, .14);
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    color-scheme: light;
+    --bg: #f4f4f2; --surface: #fcfcfb; --surface-2: #f0efec; --border: #e0dfda;
+    --text: #0b0b0b; --text-2: #52514e; --muted: #75746f;
+    --accent: #2a78d6; --accent-2: #86b6ef; --track: #e7e6e2;
+    --crit-bg: rgba(208, 59, 59, .09); --warn-bg: rgba(250, 178, 25, .14);
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--text);
+  font: 13px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+.num { font-variant-numeric: tabular-nums; }
+code, .mono { font: 11.5px ui-monospace, SFMono-Regular, Consolas, monospace; }
+.wrap { max-width: 2560px; margin: 0 auto; padding: 10px 20px 12px; }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; margin-bottom: 10px; }
+.brand { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; min-width: 0; }
+.brand h1 { margin: 0; font-size: 18px; font-weight: 650; letter-spacing: -.01em; }
+.brand .host { color: var(--text-2); font-size: 12.5px; }
+.hdr-right { margin-left: auto; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.pill { display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px; border-radius: 999px;
+  background: var(--surface-2); border: 1px solid var(--border); font-size: 12px; color: var(--text-2); white-space: nowrap; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
+.dot.ok { background: var(--good); } .dot.warn { background: var(--warning); } .dot.crit { background: var(--critical); }
+button { font: inherit; color: var(--text-2); background: var(--surface-2); border: 1px solid var(--border);
+  border-radius: 6px; padding: 2px 9px; cursor: pointer; font-size: 12px; }
+button:hover { color: var(--text); border-color: var(--muted); }
+button.danger:hover { border-color: var(--critical); color: var(--critical); }
+button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+/* alerts */
+#alerts { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
+#alerts:empty { display: none; }
+.alert { display: flex; gap: 8px; align-items: center; padding: 5px 10px; border-radius: 6px; border: 1px solid; font-size: 12.5px; }
+.alert.crit { background: var(--crit-bg); border-color: var(--critical); }
+.alert.warn { background: var(--warn-bg); border-color: var(--warning); }
+.alert .ic { font-weight: 700; }
+.alert.crit .ic { color: var(--critical); } .alert.warn .ic { color: var(--warning); }
+.alert.big { font-size: 13.5px; font-weight: 600; padding: 7px 10px; }
+.alert button { margin-left: auto; }
+
+.sec { display: flex; align-items: center; gap: 6px 14px; flex-wrap: wrap; margin: 12px 0 8px; }
+.sec h2 { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--text-2); margin: 0; }
+.stats { display: flex; align-items: center; gap: 4px 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--text-2); }
+.stats b { color: var(--text); font-weight: 650; }
+.stats .bad b, .stats .bad { color: var(--critical); }
+.stats .wrn b { color: var(--warning); }
+.stats .bar { width: 110px; }
+.sec .right { margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap; }
+
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; min-width: 0; }
+
+/* system */
+.sys-grid { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+.card-title { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.card-title .t { font-weight: 600; font-size: 12px; color: var(--text-2); white-space: nowrap; }
+.card-title .s { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sys-body { display: grid; grid-template-columns: auto 1fr; align-items: end; gap: 12px; margin-top: 2px; }
+.hero { font-size: 26px; font-weight: 650; letter-spacing: -.02em; line-height: 1.1; white-space: nowrap; }
+.hero small { font-size: 12px; font-weight: 500; color: var(--text-2); margin-left: 3px; letter-spacing: 0; }
+.meta { display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: 11.5px; color: var(--text-2); margin-top: 6px; }
+.meta b { color: var(--text); font-weight: 600; }
+.meta .src { color: var(--muted); }
+
+.spark { position: relative; height: 34px; }
+.spark svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.spark .line { fill: none; stroke: var(--accent); stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.spark .area { fill: var(--accent); opacity: .12; }
+.spark .grid { stroke: var(--border); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.spark .cursor { stroke: var(--muted); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.tip { position: absolute; top: -22px; transform: translateX(-50%); background: var(--surface-2); border: 1px solid var(--border);
+  color: var(--text); font-size: 11px; padding: 0 6px; border-radius: 4px; pointer-events: none; white-space: nowrap; z-index: 2; }
+
+.cores { display: grid; gap: 2px; height: 14px; margin-top: 7px; }
+.core { background: var(--track); border-radius: 2px; position: relative; overflow: hidden; }
+.core i { position: absolute; left: 0; right: 0; bottom: 0; background: var(--accent); }
+
+.minis { display: grid; grid-template-columns: repeat(auto-fit, minmax(80px, 1fr)); gap: 4px 12px; margin-top: 7px; }
+.mini .row { display: flex; justify-content: space-between; gap: 6px; font-size: 11.5px; color: var(--text-2); }
+.mini .row b { color: var(--text); font-weight: 600; white-space: nowrap; }
+.bar { height: 6px; background: var(--track); border-radius: 3px; overflow: hidden; display: flex; gap: 2px; margin-top: 2px; }
+.bar i { display: block; height: 100%; background: var(--accent); border-radius: 3px; min-width: 0; }
+.bar i.c2 { background: var(--accent-2); opacity: .55; }
+.bar i.warn { background: var(--warning); } .bar i.crit { background: var(--critical); }
+
+/* drives */
+.drive-grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); align-items: stretch; }
+.drive { display: flex; flex-direction: column; gap: 7px; border-left: 4px solid var(--good); padding: 11px 14px; }
+.drive.warn { border-left-color: var(--warning); }
+.drive.crit { border-left-color: var(--critical); }
+.drive.missing {
+  border: 2px dashed var(--critical); border-left: 3px solid var(--critical);
+  background: repeating-linear-gradient(135deg, var(--crit-bg) 0 8px, transparent 8px 16px), var(--surface);
+  animation: pulse 2.4s ease-in-out infinite;
+}
+@keyframes pulse { 50% { box-shadow: 0 0 0 3px rgba(208, 59, 59, .25); } }
+@media (prefers-reduced-motion: reduce) { .drive.missing { animation: none; } }
+.d-top { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.status { flex: none; display: inline-flex; align-items: center; gap: 3px; font-size: 12px; font-weight: 650; padding: 0 7px;
+  border-radius: 999px; border: 1px solid; line-height: 19px; }
+.status.ok { color: var(--good); border-color: var(--good); }
+.status.warn { color: var(--warning); border-color: var(--warning); }
+.status.crit { color: var(--critical); border-color: var(--critical); }
+.status.missing { color: #fff; background: var(--critical); border-color: var(--critical); letter-spacing: .03em; }
+.d-name { font-weight: 650; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1; }
+.d-name.path { direction: rtl; text-align: left; } /* ellipsis at the start: "…a/ZAD0XHD1" */
+.status.ok.icon { padding: 0; width: 20px; justify-content: center; }
+.d-size { flex: none; font-size: 13px; color: var(--text-2); font-weight: 600; }
+.d-sub { font-size: 12px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.d-sub code { font-size: 12px; color: var(--text); }
+.drive .bar { height: 10px; border-radius: 5px; }
+.drive .bar i { border-radius: 5px; }
+.usage-line { display: flex; justify-content: space-between; font-size: 13px; color: var(--text-2); gap: 6px; }
+.usage-line b { color: var(--text); font-weight: 600; }
+.d-foot { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--text-2); flex-wrap: wrap; }
+.d-foot b { color: var(--text); font-weight: 600; }
+.d-foot .warn { color: var(--warning); } .d-foot .crit { color: var(--critical); } .d-foot .okc { color: var(--good); }
+.d-foot .x { margin-left: auto; padding: 0 7px; line-height: 16px; }
+.tag { font-size: 11px; padding: 0 6px; border-radius: 4px; background: var(--surface-2); border: 1px solid var(--border); color: var(--text-2); line-height: 15px; }
+.tag.new { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 650; }
+.tag.sleep { color: var(--accent-2); }
+.reasons { margin: 0; padding-left: 16px; font-size: 12.5px; color: var(--text-2); }
+.details { border-top: 1px solid var(--border); padding-top: 6px; display: flex; flex-direction: column; gap: 5px; }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; font-size: 12.5px; }
+.kv span:nth-child(odd) { color: var(--muted); }
+.kv span:nth-child(even) { overflow-wrap: anywhere; }
+.kv .warn { color: var(--warning); font-weight: 600; } .kv .crit { color: var(--critical); font-weight: 600; }
+.actions { display: flex; gap: 5px; flex-wrap: wrap; }
+.gone { font-size: 13px; } .gone b { color: var(--critical); }
+.empty { color: var(--muted); padding: 16px; text-align: center; border: 1px dashed var(--border); border-radius: 8px; grid-column: 1 / -1; }
+footer { color: var(--muted); font-size: 11.5px; margin-top: 14px; text-align: center; }
+@media (max-width: 520px) {
+  .wrap { padding: 10px 16px; }
+  .sys-grid, .drive-grid { grid-template-columns: 1fr; }
+  .sec .right { margin-left: 0; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <h1>PlexMon</h1>
+      <span class="host" id="host">connecting…</span>
+    </div>
+    <div class="hdr-right">
+      <span class="pill" id="plex"><span class="dot"></span>Plex</span>
+      <span class="pill" id="updated"><span class="dot"></span>—</span>
+      <button id="theme" title="Toggle light/dark">◐</button>
+    </div>
+  </header>
+
+  <div id="alerts"></div>
+
+  <div class="sys-grid" id="system"></div>
+
+  <div class="sec">
+    <h2>Drives</h2>
+    <div class="stats num" id="stats"></div>
+    <div class="right">
+      <span id="filters" style="display:flex;gap:4px">
+        <button data-f="all">All</button>
+        <button data-f="issues">Issues</button>
+        <button data-f="missing">Missing</button>
+        <button data-f="new">New</button>
+      </span>
+      <button id="expand-all" title="Show details on every drive">Details</button>
+    </div>
+  </div>
+  <div class="drive-grid" id="drives"></div>
+
+
+  <footer id="footer"></footer>
+</div>
+
+<script>
+(function () {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const POLL_MS = 3000;
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem("plexmon-" + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem("plexmon-" + k, JSON.stringify(v)); } catch (e) {} },
+  };
+  let filter = store.get("filter2", "all");
+  let expandAll = /[?&]details=1/.test(location.search) || store.get("expandAll", false);
+  const expanded = new Set(store.get("expanded", []));
+  let alertsOpen = false;
+  let last = null, failCount = 0;
+
+  const theme = store.get("theme", null);
+  if (theme) document.documentElement.dataset.theme = theme;
+  $("theme").onclick = () => {
+    const cur = document.documentElement.dataset.theme ||
+      (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+    const next = cur === "light" ? "dark" : "light";
+    document.documentElement.dataset.theme = next;
+    store.set("theme", next);
+  };
+
+  const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  // Drive sizes in decimal (matches the drive label), RAM in binary.
+  function fmtBytes(n, binary) {
+    if (n == null || isNaN(n)) return "—";
+    const k = binary ? 1024 : 1000;
+    const u = binary ? ["B", "KiB", "MiB", "GiB", "TiB", "PiB"] : ["B", "KB", "MB", "GB", "TB", "PB"];
+    let i = 0;
+    while (Math.abs(n) >= k && i < u.length - 1) { n /= k; i++; }
+    return (n >= 100 || i === 0 ? n.toFixed(0) : n.toFixed(1)) + " " + u[i];
+  }
+  function fmtDur(sec) {
+    if (sec == null) return "—";
+    sec = Math.max(0, Math.floor(sec));
+    const d = Math.floor(sec / 86400), h = Math.floor(sec % 86400 / 3600), m = Math.floor(sec % 3600 / 60);
+    if (d) return d + "d " + h + "h";
+    if (h) return h + "h " + m + "m";
+    if (m) return m + "m";
+    return sec + "s";
+  }
+  function fmtHours(h) {
+    if (h == null) return "—";
+    const y = h / 8760;
+    return y >= 1 ? y.toFixed(1) + " years (" + h.toLocaleString() + " h)" : Math.round(h / 24) + " days (" + h.toLocaleString() + " h)";
+  }
+  const pct = (v) => v == null ? "—" : Math.round(v) + "%";
+  const lvlLabel = { ok: "OK", warn: "Warn", crit: "Crit" };
+  const lvlIcon = { ok: "✓", warn: "▲", crit: "✕" };
+  const levelFor = (p, t) => p == null ? "" : p >= t.usage_crit ? "crit" : p >= t.usage_warn ? "warn" : "";
+
+  // ---------- sparkline with hover ----------
+  function spark(values, times, unit) {
+    const pts = values.map((v, i) => [i, v]).filter((p) => p[1] != null);
+    if (pts.length < 2) return '<div class="spark"></div>';
+    const n = Math.max(values.length - 1, 1);
+    const line = pts.map((p) => (p[0] / n * 100).toFixed(2) + "," + (100 - p[1]).toFixed(2)).join(" ");
+    const area = (pts[0][0] / n * 100).toFixed(2) + ",100 " + line + " " + (pts[pts.length - 1][0] / n * 100).toFixed(2) + ",100";
+    return '<div class="spark" data-v="' + esc(JSON.stringify(values)) + '" data-t="' + esc(JSON.stringify(times)) +
+      '" data-u="' + unit + '"><svg viewBox="0 0 100 100" preserveAspectRatio="none">' +
+      '<line class="grid" x1="0" x2="100" y1="50" y2="50"/>' +
+      '<polygon class="area" points="' + area + '"/><polyline class="line" points="' + line + '"/></svg></div>';
+  }
+  document.addEventListener("mousemove", (e) => {
+    const el = e.target.closest && e.target.closest(".spark[data-v]");
+    document.querySelectorAll(".spark .tip, .spark .cursor").forEach((x) => { if (!el || !el.contains(x)) x.remove(); });
+    if (!el) return;
+    const vals = JSON.parse(el.dataset.v), times = JSON.parse(el.dataset.t);
+    const r = el.getBoundingClientRect();
+    const i = Math.round((e.clientX - r.left) / r.width * (vals.length - 1));
+    if (i < 0 || i >= vals.length) return;
+    const x = i / Math.max(vals.length - 1, 1) * 100;
+    let tip = el.querySelector(".tip");
+    if (!tip) { tip = document.createElement("div"); tip.className = "tip"; el.appendChild(tip); }
+    let cur = el.querySelector(".cursor");
+    if (!cur) {
+      cur = document.createElementNS("http://www.w3.org/2000/svg", "line");
+      cur.setAttribute("class", "cursor"); cur.setAttribute("y1", "0"); cur.setAttribute("y2", "100");
+      el.querySelector("svg").appendChild(cur);
+    }
+    cur.setAttribute("x1", x); cur.setAttribute("x2", x);
+    const ago = times[i] ? Math.round(Date.now() / 1000 - times[i]) : 0;
+    tip.textContent = (vals[i] == null ? "—" : vals[i].toFixed(1) + el.dataset.u) + " · " + fmtDur(ago) + " ago";
+    tip.style.left = Math.min(Math.max(x, 15), 85) + "%";
+  });
+
+  const bar = (p, cls) => '<div class="bar"><i class="' + (cls || "") + '" style="width:' + Math.min(100, Math.max(0, p || 0)).toFixed(1) + '%"></i></div>';
+  const mini = (label, text, p, cls) => '<div class="mini"><div class="row"><span>' + label + '</span><b class="num">' + text + '</b></div>' + bar(p, cls) + '</div>';
+
+  // ---------- system ----------
+  function renderSystem(d) {
+    const s = d.system || {}, h = d.history || {}, cpu = s.cpu || {}, mem = s.mem || {};
+    let html = "";
+    const cores = cpu.cores || [];
+    html += '<div class="card"><div class="card-title"><span class="t">CPU</span><span class="s" title="' + esc(d.host.cpu_model) + '">' + esc(d.host.cpu_model || "") + '</span></div>' +
+      '<div class="sys-body"><div class="hero num">' + pct(cpu.pct) + '</div>' + spark(h.cpu || [], h.t || [], "%") + '</div>' +
+      '<div class="cores" style="grid-template-columns:repeat(' + Math.max(cores.length, 1) + ',1fr)">' +
+      cores.map((c, i) => '<div class="core" title="core ' + i + ': ' + c + '%"><i style="height:' + c + '%"></i></div>').join("") + '</div>' +
+      '<div class="meta"><span>Load <b class="num">' + (cpu.load || []).map((x) => x.toFixed(2)).join(" / ") + '</b></span>' +
+      '<span>Temp <b class="num">' + (cpu.temp != null ? Math.round(cpu.temp) + "°C" : "—") + '</b></span>' +
+      '<span>Threads <b class="num">' + (d.host.cores || "—") + '</b></span></div></div>';
+
+    const cached = Math.max(0, Math.min(mem.cached || 0, (mem.total || 0) - (mem.used || 0)));
+    html += '<div class="card"><div class="card-title"><span class="t">Memory</span><span class="s num">' + fmtBytes(mem.total, true) + ' total</span></div>' +
+      '<div class="sys-body"><div class="hero num">' + pct(mem.pct) + '<small>' + fmtBytes(mem.used, true) + '</small></div>' + spark(h.mem || [], h.t || [], "%") + '</div>' +
+      '<div class="minis"><div class="mini"><div class="row"><span>Used · cache</span><b class="num">' + fmtBytes(mem.available, true) + ' avail</b></div>' +
+      '<div class="bar"><i style="width:' + (mem.total ? mem.used / mem.total * 100 : 0).toFixed(1) + '%"></i>' +
+      '<i class="c2" style="width:' + (mem.total ? cached / mem.total * 100 : 0).toFixed(1) + '%"></i></div></div>' +
+      (mem.swap_total ? mini("Swap", fmtBytes(mem.swap_used, true) + " / " + fmtBytes(mem.swap_total, true), mem.swap_used / mem.swap_total * 100) : "") +
+      '</div></div>';
+
+    const gpus = d.gpus || [];
+    if (!gpus.length) {
+      html += '<div class="card"><div class="card-title"><span class="t">GPU</span></div><div class="meta">No GPU detected. ' +
+        'NVIDIA needs the driver (nvidia-smi); Intel Quick Sync load needs igt-gpu-tools.</div></div>';
+    }
+    gpus.forEach((g, i) => {
+      let m = "";
+      if (g.video != null) m += mini("Quick Sync", pct(g.video), g.video);
+      if (g.enc != null) m += mini("NVENC", pct(g.enc), g.enc);
+      if (g.dec != null) m += mini("NVDEC", pct(g.dec), g.dec);
+      if (g.mem_total) m += mini("VRAM", fmtBytes(g.mem_used, true) + " / " + fmtBytes(g.mem_total, true), g.mem_used / g.mem_total * 100);
+      const meta = [];
+      if (g.temp != null) meta.push('Temp <b class="num">' + Math.round(g.temp) + '°C</b>');
+      if (g.power != null) meta.push('Power <b class="num">' + g.power.toFixed(1) + ' W</b>');
+      if (g.freq != null) meta.push('Clock <b class="num">' + Math.round(g.freq) + ' MHz</b>');
+      html += '<div class="card"><div class="card-title"><span class="t">GPU · ' + esc(g.vendor) + '</span><span class="s" title="' + esc(g.name) + '">' + esc(g.name) + '</span></div>' +
+        '<div class="sys-body"><div class="hero num">' + pct(g.util) + '</div>' + (i === 0 ? spark(h.gpu || [], h.t || [], "%") : "<div></div>") + '</div>' +
+        (m ? '<div class="minis">' + m + '</div>' : "") +
+        '<div class="meta">' + meta.map((x) => "<span>" + x + "</span>").join("") +
+        (g.source ? '<span class="src">via ' + esc(g.source) + '</span>' : "") + '</div></div>';
+    });
+    $("system").innerHTML = html;
+  }
+
+  // ---------- drives ----------
+  function tempClass(dr, t) {
+    const s = dr.smart;
+    if (!s || s.temp == null) return "";
+    const hdd = dr.kind === "HDD";
+    const w = hdd ? t.hdd_temp_warn : t.ssd_temp_warn, c = hdd ? t.hdd_temp_crit : t.ssd_temp_crit;
+    return s.temp >= c ? "crit" : s.temp >= w ? "warn" : "";
+  }
+
+  function smartSummary(dr, t) {
+    if (dr.ram) return '<span>RAM · no SMART</span>';
+    const s = dr.smart;
+    if (!s) return '<span>SMART …</span>';
+    if (!s.available) return '<span title="' + esc(s.error || "") + '">' + (s.standby ? "Asleep · SMART pending" : "No SMART") + '</span>';
+    const temp = '<span>Temp <b class="num ' + tempClass(dr, t) + '">' + (s.temp != null ? s.temp + "°C" : "—") + '</b></span>';
+    const pass = s.passed === false ? '<span class="crit"><b class="crit">SMART FAILED</b></span>'
+      : s.passed ? '<span>SMART <b class="okc">✓</b></span>' : "";
+    return temp + pass;
+  }
+
+  function details(dr) {
+    const s = dr.smart || {};
+    const rows = [];
+    const kv = (k, v, cls) => rows.push('<span>' + k + '</span><span class="' + (cls || "") + '">' + v + '</span>');
+    if (dr.path) kv(dr.present ? "Device" : "Last device", "<code>" + esc(dr.path) + "</code>");
+    if (!dr.ram) kv("Model", esc(dr.model));
+    if (s.firmware) kv("Firmware", esc(s.firmware));
+    if (dr.present && !dr.ram) {
+      if (s.available) {
+        kv("Power-on", fmtHours(s.power_on_hours));
+        if (s.power_cycles != null) kv("Power cycles", s.power_cycles.toLocaleString());
+        if (s.nvme) {
+          kv("Wear", s.percentage_used != null ? s.percentage_used + "%" : "—", s.percentage_used >= 100 ? "crit" : s.percentage_used >= 90 ? "warn" : "");
+          if (s.available_spare != null) kv("Spare", s.available_spare + "% (min " + s.spare_threshold + "%)");
+          if (s.media_errors != null) kv("Media errors", s.media_errors, s.media_errors ? "warn" : "");
+        } else {
+          kv("Reallocated", s.reallocated == null ? "—" : s.reallocated, s.reallocated ? "warn" : "");
+          const bad = (s.pending || 0) + (s.offline_uncorrectable || 0);
+          kv("Pending / bad", s.pending == null && s.offline_uncorrectable == null ? "—" : (s.pending || 0) + " / " + (s.offline_uncorrectable || 0), bad ? "crit" : "");
+          if (s.crc_errors != null) kv("CRC errors", s.crc_errors);
+        }
+        if (s.rpm) kv("Speed", s.rpm + " rpm");
+      } else if (s.error) kv("SMART", esc(s.error));
+      (dr.filesystems || []).forEach((f) => {
+        kv(f.mounts && f.mounts.length ? "Mount" : esc(f.name),
+          f.mounts && f.mounts.length
+            ? '<code>' + esc(f.mounts.join(", ")) + '</code> · ' + esc(f.fstype || "") + ((dr.filesystems.length > 1) ? " · " + fmtBytes(f.used) + " / " + fmtBytes(f.total) : "")
+            : esc(f.fstype || "no fs") + " · " + esc(f.note || "") + " · " + fmtBytes(f.size));
+      });
+    }
+    if (dr.first_seen) kv("First seen", new Date(dr.first_seen * 1000).toLocaleDateString());
+    const actions = '<div class="actions">' +
+      '<button data-act="label" data-id="' + esc(dr.id) + '">Rename</button>' +
+      (dr.new ? '<button data-act="ack" data-id="' + esc(dr.id) + '">Acknowledge new</button>' : "") + '</div>';
+    return '<div class="details"><div class="kv">' + rows.join("") + '</div>' + actions + '</div>';
+  }
+
+  function driveCard(dr, t) {
+    const mount = dr.mount || "";
+    const name = dr.label || mount || dr.model;
+    const isOpen = expandAll || expanded.has(dr.id);
+    const sub = [];
+    if (dr.ram) sub.push(esc(dr.model));
+    if (dr.serial) sub.push("S/N <code>" + esc(dr.serial) + "</code>");
+    if (dr.label && mount) sub.push("<code>" + esc(mount) + "</code>");
+    const tags = '<span class="tag">' + esc(dr.kind || "Disk") + '</span>' + (dr.usb ? '<span class="tag">USB</span>' : "") +
+      (dr.new ? '<span class="tag new">NEW</span>' : "") +
+      (dr.smart && dr.smart.standby ? '<span class="tag sleep" title="Spun down; showing last SMART reading">zZ</span>' : "");
+    const toggle = '<button class="x" data-act="toggle" data-id="' + esc(dr.id) + '" title="' + (isOpen ? "Hide" : "Show") + ' details">' + (isOpen ? "▴" : "▾") + '</button>';
+    const title = esc(name);
+    const isPath = !dr.label && name.charAt(0) === "/";
+    const nameHtml = '<span class="d-name' + (isPath ? " path" : "") + '" title="' + title + '">' +
+      (isPath ? "‎" + esc(name) + "‎" : esc(name)) + '</span>';
+
+    if (!dr.present) {
+      return '<div class="card drive missing"><div class="d-top"><span class="status missing">⚠ MISSING</span>' +
+        nameHtml + '<span class="d-size num">' + fmtBytes(dr.size) + '</span></div>' +
+        '<div class="d-sub">' + sub.join(" · ") + '</div>' +
+        '<div class="gone">Gone for <b class="num">' + fmtDur(Date.now() / 1000 - dr.missing_since) + '</b> · since ' + new Date(dr.missing_since * 1000).toLocaleString() + '</div>' +
+        '<div class="d-foot">' + tags + '<button class="danger" data-act="forget" data-id="' + esc(dr.id) + '" style="margin-left:auto">Forget</button>' + toggle.replace('class="x"', 'class="x" style="margin-left:0"') + '</div>' +
+        (isOpen ? details(dr) : "") + '</div>';
+    }
+
+    const lvl = dr.health.level;
+    let usage;
+    if (dr.usage) {
+      const u = dr.usage;
+      usage = bar(u.pct, levelFor(u.pct, t)) +
+        '<div class="usage-line num"><span><b>' + fmtBytes(u.used, dr.ram) + '</b> used · <b>' + fmtBytes(u.free, dr.ram) + '</b> free</span><b>' + pct(u.pct) + '</b></div>';
+    } else {
+      usage = '<div class="usage-line"><span>No mounted filesystem</span></div>';
+    }
+    const reasons = lvl !== "ok" && dr.health.reasons.length
+      ? '<ul class="reasons">' + dr.health.reasons.map((r) => "<li>" + esc(r) + "</li>").join("") + "</ul>" : "";
+
+    return '<div class="card drive ' + lvl + '"><div class="d-top">' +
+      (lvl === "ok" ? '<span class="status ok icon" title="Healthy">✓</span>' : '<span class="status ' + lvl + '">' + lvlIcon[lvl] + " " + lvlLabel[lvl] + '</span>') +
+      nameHtml + '<span class="d-size num">' + fmtBytes(dr.size, dr.ram) + '</span></div>' +
+      '<div class="d-sub">' + sub.join(" · ") + '</div>' + usage +
+      '<div class="d-foot">' + smartSummary(dr, t) + tags + toggle + '</div>' +
+      reasons + (isOpen ? details(dr) : "") + '</div>';
+  }
+
+  // Fixed column count for the drive grid (?cols=N overrides); fewer on narrow screens.
+  const COLS = Math.max(1, parseInt((location.search.match(/[?&]cols=(\d+)/) || [])[1] || "4", 10));
+  function layoutGrid() {
+    const g = $("drives"), w = g.clientWidth || window.innerWidth;
+    const cols = Math.min(COLS, Math.max(1, Math.floor((w + 10) / 270)));
+    g.style.gridTemplateColumns = "repeat(" + cols + ", minmax(0, 1fr))";
+  }
+  window.addEventListener("resize", layoutGrid);
+
+  function renderDrives(d) {
+    const s = d.summary, t = d.thresholds;
+    const fsPct = s.fs_total ? s.fs_used / s.fs_total * 100 : 0;
+    $("stats").innerHTML =
+      '<span><b>' + s.present + '</b> / ' + s.total + ' online</span>' +
+      '<span class="' + (s.missing ? "bad" : "") + '"><b>' + s.missing + '</b> missing</span>' +
+      '<span class="' + (s.crit ? "bad" : "") + '"><b>' + s.crit + '</b> critical</span>' +
+      '<span class="' + (s.warn ? "wrn" : "") + '"><b>' + s.warn + '</b> warning</span>' +
+      (s.new ? '<span><b>' + s.new + '</b> new</span>' : "") +
+      '<span><b>' + fmtBytes(s.capacity) + '</b> raw</span>' +
+      '<span><b>' + fmtBytes(s.fs_used) + '</b> used · <b>' + fmtBytes(s.fs_free) + '</b> free</span>' +
+      '<span style="display:inline-flex;align-items:center;gap:6px">' + bar(fsPct, levelFor(fsPct, t)).replace('class="bar"', 'class="bar" style="width:110px;margin:0"') + '<b>' + pct(fsPct) + '</b></span>';
+
+    const list = d.drives.filter((dr) =>
+      filter === "all" ? true : filter === "missing" ? !dr.present : filter === "new" ? dr.new : dr.health.level !== "ok");
+    const pools = poolCards(d);
+    layoutGrid();
+    $("drives").innerHTML = list.length || pools ? list.map((dr) => driveCard(dr, t)).join("") + pools
+      : '<div class="empty">' + (d.drives.length ? "No drives match this filter." : "No drives detected yet.") + '</div>';
+    document.querySelectorAll("#filters button").forEach((b) => b.classList.toggle("on", b.dataset.f === filter));
+    $("expand-all").classList.toggle("on", expandAll);
+  }
+
+  function poolCards(d) {
+    const pools = (d.pools || []).filter((p) => filter === "all" || (filter === "issues" && p.health.level !== "ok"));
+    return pools.map((p) => {
+      const lvl = p.health.level;
+      let body = "";
+      if (p.total) {
+        body = bar(p.pct, levelFor(p.pct, d.thresholds)) +
+          '<div class="usage-line num"><span><b>' + fmtBytes(p.used) + '</b> used · <b>' + fmtBytes(p.free) + '</b> free</span><b>' + pct(p.pct) + '</b></div>';
+      }
+      if (p.kind === "RAID") body += '<div class="d-sub">Members ' + esc((p.members || []).join(", ")) + ' · <code>[' + esc(p.state) + ']</code></div>';
+      const reasons = lvl !== "ok" && p.health.reasons.length ? '<ul class="reasons">' + p.health.reasons.map((r) => "<li>" + esc(r) + "</li>").join("") + "</ul>" : "";
+      return '<div class="card drive ' + lvl + '"><div class="d-top">' +
+        (lvl === "ok" ? '<span class="status ok icon" title="Healthy">✓</span>' : '<span class="status ' + lvl + '">' + lvlIcon[lvl] + " " + lvlLabel[lvl] + '</span>') +
+        '<span class="d-name" title="' + esc(p.mount || p.name) + '">' + esc(p.mount || p.name) + '</span>' +
+        (p.total ? '<span class="d-size num">' + fmtBytes(p.total) + '</span>' : "") + '</div>' +
+        '<div class="d-sub">' + esc(p.mount ? p.name : "") + '</div>' + body +
+        '<div class="d-foot"><span class="tag">' + esc(p.kind) + '</span><span class="tag">' + esc(p.fstype) + '</span>' +
+        (p.state && p.kind === "ZFS" ? '<span class="tag">' + esc(p.state) + '</span>' : "") + '</div>' + reasons + '</div>';
+    }).join("");
+  }
+
+  function renderAlerts(d) {
+    const a = d.alerts || [];
+    const missing = d.summary.missing;
+    const MAX = 3;
+    let html = "";
+    if (missing) html += '<div class="alert crit big"><span class="ic">⚠</span><span>' + missing + ' drive' + (missing > 1 ? "s are" : " is") + ' missing from the system</span></div>';
+    const shown = alertsOpen ? a : a.slice(0, MAX);
+    html += shown.map((x, i) => '<div class="alert ' + x.level + '"><span class="ic">' + (x.level === "crit" ? "✕" : "▲") + '</span><span>' + esc(x.text) + '</span>' +
+      (i === shown.length - 1 && a.length > MAX ? '<button id="alerts-more">' + (alertsOpen ? "Show less" : "+" + (a.length - MAX) + " more") + '</button>' : "") + '</div>').join("");
+    $("alerts").innerHTML = html;
+    document.title = (a.length ? "(" + a.length + ") " : "") + "PlexMon · " + (d.host.hostname || "");
+  }
+
+  function renderHeader(d) {
+    const h = d.host;
+    $("host").textContent = h.hostname + " · " + h.os + " · up " + fmtDur((d.system || {}).uptime);
+    const p = d.plex;
+    if (p) {
+      const cls = p.state === "active" ? "ok" : p.state === "unknown" ? "" : "crit";
+      $("plex").innerHTML = '<span class="dot ' + cls + '"></span>Plex: ' + esc(p.state);
+      $("plex").title = "systemd service " + p.name;
+    } else $("plex").hidden = true;
+    $("updated").innerHTML = '<span class="dot ok"></span>Updated ' + new Date(d.time * 1000).toLocaleTimeString();
+    $("footer").textContent = "PlexMon " + d.version + " · " + h.kernel + " · SMART re-read every few minutes; sleeping drives are never woken";
+  }
+
+  function render(d) { renderHeader(d); renderAlerts(d); renderSystem(d); renderDrives(d); }
+
+  async function poll() {
+    try {
+      const r = await fetch("api/status", { cache: "no-store" });
+      if (!r.ok) throw new Error(r.status);
+      last = await r.json();
+      failCount = 0;
+      render(last);
+    } catch (e) {
+      if (++failCount >= 2) {
+        $("updated").innerHTML = '<span class="dot crit"></span>Connection lost';
+        if (!document.querySelector(".alert.conn")) {
+          $("alerts").insertAdjacentHTML("afterbegin", '<div class="alert crit big conn"><span class="ic">✕</span><span>Cannot reach the PlexMon service — data below is stale.</span></div>');
+        }
+      }
+    }
+    setTimeout(poll, POLL_MS);
+  }
+
+  $("filters").addEventListener("click", (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    filter = b.dataset.f; store.set("filter2", filter);
+    if (last) renderDrives(last);
+  });
+  $("expand-all").onclick = () => {
+    expandAll = !expandAll; store.set("expandAll", expandAll);
+    if (!expandAll) { expanded.clear(); store.set("expanded", []); }
+    if (last) renderDrives(last);
+  };
+  $("alerts").addEventListener("click", (e) => {
+    if (e.target.id === "alerts-more") { alertsOpen = !alertsOpen; if (last) renderAlerts(last); }
+  });
+
+  $("drives").addEventListener("click", async (e) => {
+    const b = e.target.closest("button[data-act]"); if (!b) return;
+    const id = b.dataset.id, act = b.dataset.act;
+    if (act === "toggle") {
+      if (expandAll) { expandAll = false; store.set("expandAll", false); last.drives.forEach((x) => expanded.add(x.id)); }
+      expanded.has(id) ? expanded.delete(id) : expanded.add(id);
+      store.set("expanded", [...expanded]);
+      renderDrives(last);
+      return;
+    }
+    const dr = last && last.drives.find((x) => x.id === id);
+    let body = {};
+    if (act === "label") {
+      const v = prompt("Name for this drive (blank to clear):", dr ? dr.label : "");
+      if (v === null) return;
+      body = { label: v };
+    } else if (act === "forget") {
+      if (!confirm("Stop tracking this missing drive?\n\n" + (dr ? (dr.label || dr.mount || dr.model) + " · S/N " + (dr.serial || "—") : id) +
+        "\n\nIf it is plugged back in later it will show up as a NEW drive.")) return;
+    }
+    await fetch("api/drives/" + encodeURIComponent(id) + "/" + act, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const r = await fetch("api/status", { cache: "no-store" });
+    if (r.ok) { last = await r.json(); render(last); }
+  });
+
+  poll();
+})();
+</script>
+</body>
+</html>
