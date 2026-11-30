@@ -2,6 +2,8 @@
 
 A single-page web dashboard for a Plex server on Rocky Linux 9.
 
+![PlexMon dashboard (demo data)](docs/screenshot.png)
+
 - **System:** CPU (total plus per core, load, temperature), memory and swap, and GPU load. For Intel Quick Sync it shows the video engine; for NVIDIA it shows NVENC/NVDEC and VRAM; AMD is also supported. CPU, memory and GPU have 5‑minute sparklines.
 - **Drives:** every disk in the system shows up automatically, keyed by model and serial number, so `/dev/sdX` renames don't cause false alarms. Each drive shows:
   - Total, used and free space across its mounted filesystems
@@ -19,13 +21,14 @@ It uses only the Python 3 standard library, so there is no pip and no database. 
 
 ## Install
 
-Copy this folder to the Plex server and run the installer:
+On the Plex server, clone the repo and run the installer:
 
 ```bash
-scp -r plexmon user@plex-server:~
-ssh user@plex-server
-cd ~/plexmon && chmod +x install.sh && sudo ./install.sh
+git clone https://github.com/Cd084/PlexMon.git plexmon
+cd plexmon && chmod +x install.sh && sudo ./install.sh
 ```
+
+Or copy the folder over from another machine with `scp -r plexmon user@plex-server:~` and run the same `install.sh` from it.
 
 Then open `http://<server-ip>:8787/`.
 
@@ -45,16 +48,21 @@ Edit `/etc/plexmon/config.json`, then run `sudo systemctl restart plexmon`.
 |---|---|---|
 | `port` / `bind` | `8787` / `0.0.0.0` | Where the web page listens |
 | `username` / `password` | empty | Set both to require HTTP basic auth |
+| `system_interval` | `2` | Seconds between CPU/memory/GPU samples |
+| `drive_interval` | `10` | Seconds between drive and usage scans |
 | `smart_interval` | `300` | Seconds between SMART reads per drive |
 | `smart_wake_standby` | `false` | `true` lets SMART reads wake sleeping disks |
 | `usage_warn_pct` / `usage_crit_pct` | `85` / `95` | Fullness thresholds |
 | `hdd_temp_warn` / `hdd_temp_crit` | `45` / `55` | °C for spinning disks |
 | `ssd_temp_warn` / `ssd_temp_crit` | `60` / `70` | °C for SATA SSD and NVMe |
 | `new_drive_hours` | `24` | How long the NEW badge shows |
+| `history_points` | `150` | Sparkline length in samples (150 × 2 s = 5 min) |
 | `exclude_devices` | loop, zram… | Glob patterns of devices to ignore |
+| `pool_fstypes` | mergerfs, nfs, cifs… | Filesystem types shown as pools |
 | `plex_service` | `plexmediaserver` | systemd unit shown in the header (`""` hides it) |
 | `ram_drives` | `true` | Show tmpfs/ramfs and `/dev/ramN` RAM drives |
 | `ram_exclude_mounts` | `/dev*`, `/run*`, `/sys*`, `/proc*` | tmpfs mount patterns to leave out |
+| `state_file` | `/var/lib/plexmon/state.json` | Where known drives and labels are saved |
 
 ## Health rules
 
@@ -76,3 +84,7 @@ To preview the page with fake data on any machine, run `python3 plexmon.py --dem
 - The dashboard has no login by default. Keep it on your LAN or set a username and password.
 - Some cheap USB enclosures don't pass SMART data through. PlexMon retries with `-d sat` and otherwise shows "SMART unavailable".
 - A drive with no serial number or WWN falls back to its `/dev/disk/by-id` name.
+
+## License
+
+GPL-3.0. See [LICENSE](LICENSE).
